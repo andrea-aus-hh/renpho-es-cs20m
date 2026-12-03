@@ -10,7 +10,7 @@ func TestProducerConsumer(t *testing.T) {
 	var wg sync.WaitGroup
 	sharedResource := 0
 
-	runTest := func(t *testing.T, incomingWeights <-chan float32, finalWeightDetected chan float32, weightProvider func(), expectedSuccess bool, expectedWeight float32) {
+	runTest := func(t *testing.T, incomingWeights <-chan float32, finalWeightDetected chan WeightEvent, weightProvider func(), expectedSuccess bool, expectedWeight float32) {
 		go processWeights(incomingWeights, finalWeightDetected)
 		wg.Add(1)
 		go func() {
@@ -19,7 +19,8 @@ func TestProducerConsumer(t *testing.T) {
 		go weightProvider()
 		wg.Wait()
 		t.Logf("Shared resource value: %d", sharedResource)
-		result, ok := <-finalWeightDetected
+		event, ok := <-finalWeightDetected
+		result := event.Weight
 		if expectedSuccess != ok {
 			t.Errorf("Expected: %t, got: %t", expectedSuccess, ok)
 		}
@@ -31,7 +32,7 @@ func TestProducerConsumer(t *testing.T) {
 	t.Run(`When passing five different weights without enough time,
 					then no result is returned`, func(t *testing.T) {
 		incomingWeights := make(chan float32, 1)
-		finalWeightDetected := make(chan float32, 1)
+		finalWeightDetected := make(chan WeightEvent, 1)
 		runTest(t, incomingWeights, finalWeightDetected, func() {
 			for _, data := range []float32{1., 2., 3., 4., 5.} {
 				incomingWeights <- data
@@ -43,7 +44,7 @@ func TestProducerConsumer(t *testing.T) {
 	t.Run(`When passing five same weights without enough time,
 					then no result is returned`, func(t *testing.T) {
 		incomingWeights := make(chan float32, 1)
-		finalWeightDetected := make(chan float32, 1)
+		finalWeightDetected := make(chan WeightEvent, 1)
 		runTest(t, incomingWeights, finalWeightDetected, func() {
 			for _, data := range []float32{10., 10., 10., 10., 10., 10., 10.} {
 				incomingWeights <- data
@@ -55,7 +56,7 @@ func TestProducerConsumer(t *testing.T) {
 	t.Run(`When passing a different weight every two seconds,
 					then no result is returned`, func(t *testing.T) {
 		incomingWeights := make(chan float32, 1)
-		finalWeightDetected := make(chan float32, 1)
+		finalWeightDetected := make(chan WeightEvent, 1)
 		runTest(t, incomingWeights, finalWeightDetected, func() {
 			for _, data := range []float32{10., 20., 30., 40.} {
 				incomingWeights <- data
@@ -69,7 +70,7 @@ func TestProducerConsumer(t *testing.T) {
 						and then the same weight every two seconds for two time
 					then that weight is returned`, func(t *testing.T) {
 		incomingWeights := make(chan float32, 1)
-		finalWeightDetected := make(chan float32, 1)
+		finalWeightDetected := make(chan WeightEvent, 1)
 		runTest(t, incomingWeights, finalWeightDetected, func() {
 			for _, data := range []float32{10., 20., 80., 80., 80.} {
 				incomingWeights <- data
@@ -86,7 +87,7 @@ func TestProducerConsumer(t *testing.T) {
 					then 30 and 10 Kg are returned, because 50 Kg is in the dry window`, func(t *testing.T) {
 
 		incomingWeights := make(chan float32, 5)
-		finalWeightDetected := make(chan float32, 5)
+		finalWeightDetected := make(chan WeightEvent, 5)
 		go processWeights(incomingWeights, finalWeightDetected)
 		wg.Add(1)
 		go func() {
@@ -103,12 +104,12 @@ func TestProducerConsumer(t *testing.T) {
 		t.Logf("Shared resource value: %d", sharedResource)
 
 		// Then
-		result, _ := <-finalWeightDetected
+		result := (<-finalWeightDetected).Weight
 		if result != 30. {
 			t.Errorf("Wrong result: %.2f, expected 30.", result)
 		}
 
-		result, _ = <-finalWeightDetected
+		result = (<-finalWeightDetected).Weight
 		if result != 10. {
 			t.Errorf("Wrong result: %.2f, expected 10. ", result)
 		}

@@ -5,15 +5,29 @@
 Every day, when I wake up, I weight myself on my Renpho ES CS20M scale, I go back to the bedroom and note the weight in a Google Sheet.
 What often happens is that I'll forget it in the few steps between the scale and the bedroom.
 
-Thanks to this system, I just need to weight myself, and the Google Sheet automatically gets updated.
+The idea of this system is that I just need to weight myself, and the weight gets noted automatically.
 
 ## How?
 
-There are two parts:
-- The **Weight Scanner** listens for BLE messages coming from my scale, parses the weight data, and sends it to the Weight Updater.
+- The **Weight Scanner** listens for BLE messages coming from my scale, parses the weight data, and hands stable weights to a Weight Updater.
   - Runs as a service on a Raspberry Pi 1, conveniently located to receive messages from my scale.
-- The **Weight Updater** is responsible for writing the incoming weight to the Google Sheet.
-  - Why a Google Sheet? I work with a personal trainer, and our main way of keeping track of data is Google Sheets.
+- The **Weight Updater** is responsible for storing the incoming weight.
+  - Every final weight goes to a list of listeners: one logs it, one stores it in Postgres (table `weight`).
+
+### Configuration
+
+The service reads these from `/home/andrea/weightscanner/.env`, all required:
+
+| Variable | Example | Notes |
+|---|---|---|
+| `DATABASE_URL` | `postgres://app:PASSWORD@DB_HOST:5432/appdb?sslmode=verify-full&sslrootcert=/path/server.crt` | Only `sslmode=verify-full` is accepted |
+| `SSH_HOST` | `fisso.fritz.box:22` | Port is required |
+| `SSH_USER` | `weightscanner` | |
+| `SSH_KEY_FILE` | `/home/andrea/weightscanner/id_ed25519` | Unencrypted private key |
+| `SSH_KNOWN_HOSTS_FILE` | `/home/andrea/weightscanner/known_hosts` | Must contain the SSH server's host key |
+
+The SSH tunnel only accepts the post-quantum key exchange `mlkem768x25519-sha256` (OpenSSH 9.9+ on the server).
+Postgres is reached through the tunnel, while TLS is still verified end-to-end against `DB_HOST`.
 
 ### How is the weight parsed from the scale's payload?
 

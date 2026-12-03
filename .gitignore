@@ -6,3 +6,11 @@ crash.log
 crash.*.log
 
 replacements.txt
+
+# Secrets and machine-specific config
+.env
+*.key
+*.crt
+*.pem
+id_*
+known_hosts
