@@ -14,11 +14,11 @@ jobs:
       contents: write
     steps:
       - name: Checkout Code
-        uses: actions/checkout@v3
+        uses: actions/checkout@v7
       - name: Setup Go
-        uses: actions/setup-go@v4
+        uses: actions/setup-go@v7
         with:
-          go-version: "1.23"
+          go-version-file: weightscanner/go.mod
       - name: Run gofmt
         working-directory: weightscanner
         run: |
@@ -32,7 +32,7 @@ jobs:
             echo "All files are properly formatted."
           fi
       - name: Cache Go modules
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: |
               ~/.cache/go-build
@@ -75,7 +75,7 @@ jobs:
           git tag -a $TAG -m "Published version $TAG" ${GITHUB_SHA}
           git push origin $TAG
       - name: Upload Release Asset
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         with:
