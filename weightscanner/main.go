@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"flag"
 	"fmt"
 	"log"
 	"os"
@@ -90,6 +92,9 @@ func mustEnv(name string) string {
 }
 
 func main() {
+	checkOnly := flag.Bool("check", false, "only check the connection to Postgres, then exit")
+	flag.Parse()
+
 	osSignals := make(chan os.Signal, 1)
 	finalWeightDetected := make(chan WeightEvent, 5)
 	incomingWeights := make(chan float32, 5)
@@ -102,6 +107,19 @@ func main() {
 	postgres, err := NewPostgresListener(mustEnv("DATABASE_URL"), tunnel)
 	if err != nil {
 		log.Fatalf("Setting up Postgres: %v", err)
+	}
+	checkCtx, cancelCheck := context.WithTimeout(context.Background(), 15*time.Second)
+	checkErr := postgres.CheckConnection(checkCtx)
+	cancelCheck()
+	if *checkOnly {
+		if checkErr != nil {
+			log.Fatalf("Check failed: %v", checkErr)
+		}
+		log.Println("Check passed")
+		return
+	}
+	if checkErr != nil {
+		log.Printf("WARNING: Postgres is not reachable, will retry at the next weight: %v", checkErr)
 	}
 
 	btAdapter := bluetooth.DefaultAdapter

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"log"
@@ -39,6 +40,23 @@ func NewPostgresListener(databaseURL string, tunnel *sshTunnel) (*PostgresListen
 func requireVerifiedTLS(cfg pgconn.Config) error {
 	if cfg.TLSConfig == nil || cfg.TLSConfig.InsecureSkipVerify || len(cfg.Fallbacks) > 0 {
 		return errors.New("DATABASE_URL must use sslmode=verify-full and a single host")
+	}
+	return nil
+}
+
+// CheckConnection connects once and logs which TLS version and key exchange were used.
+func (p *PostgresListener) CheckConnection(ctx context.Context) error {
+	conn, err := p.pool.Acquire(ctx)
+	if err != nil {
+		return err
+	}
+	defer conn.Release()
+	if err := conn.Ping(ctx); err != nil {
+		return err
+	}
+	if tlsConn, ok := conn.Conn().PgConn().Conn().(*tls.Conn); ok {
+		state := tlsConn.ConnectionState()
+		log.Printf("Connected to Postgres over %s, key exchange %s", tls.VersionName(state.Version), state.CurveID)
 	}
 	return nil
 }
