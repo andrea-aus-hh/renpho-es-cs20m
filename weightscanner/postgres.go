@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net/url"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
@@ -20,7 +21,7 @@ type PostgresListener struct {
 func NewPostgresListener(databaseURL string, tunnel *sshTunnel) (*PostgresListener, error) {
 	cfg, err := pgxpool.ParseConfig(databaseURL)
 	if err != nil {
-		return nil, errors.New("DATABASE_URL is not a valid connection string")
+		return nil, describeParseError(err)
 	}
 	if err := requireVerifiedTLS(cfg.ConnConfig.Config); err != nil {
 		return nil, err
@@ -34,6 +35,24 @@ func NewPostgresListener(databaseURL string, tunnel *sshTunnel) (*PostgresListen
 		return nil, err
 	}
 	return &PostgresListener{pool: pool}, nil
+}
+
+// describeParseError keeps the cause (e.g. a missing sslrootcert file) but drops the
+// connection string itself, which pgx only redacts on a best-effort basis.
+func describeParseError(err error) error {
+	var cause error
+	var parseErr *pgconn.ParseConfigError
+	if errors.As(err, &parseErr) {
+		cause = parseErr.Unwrap()
+	}
+	var urlErr *url.Error
+	if errors.As(cause, &urlErr) {
+		cause = urlErr.Err
+	}
+	if cause == nil {
+		return errors.New("DATABASE_URL is not a valid connection string")
+	}
+	return fmt.Errorf("DATABASE_URL is not a valid connection string: %w", cause)
 }
 
 // requireVerifiedTLS only accepts sslmode=verify-full with a single host.

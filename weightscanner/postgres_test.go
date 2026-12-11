@@ -43,3 +43,16 @@ func TestDescribeInsertErrorForDuplicateTimestamp(t *testing.T) {
 		t.Errorf("other errors should be kept, got %q", other.Error())
 	}
 }
+
+func TestDescribeParseErrorKeepsCauseButNotPassword(t *testing.T) {
+	_, err := NewPostgresListener("postgres://app:s3cret@db.example.com:5432/appdb?sslmode=verify-full&sslrootcert=/does/not/exist.crt", nil)
+	if err == nil {
+		t.Fatal("expected an error")
+	}
+	if !strings.Contains(err.Error(), "/does/not/exist.crt") {
+		t.Errorf("error should name the missing file, got %q", err.Error())
+	}
+	if strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("error leaks the password: %q", err.Error())
+	}
+}

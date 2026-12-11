@@ -21,10 +21,10 @@ The service reads these from `/home/andrea/weightscanner/.env`, all required:
 | Variable | Example | Notes |
 |---|---|---|
 | `DATABASE_URL` | `postgres://app:PASSWORD@DB_HOST:5432/appdb?sslmode=verify-full&sslrootcert=/path/server.crt` | Only `sslmode=verify-full` is accepted |
-| `SSH_HOST` | `fisso.fritz.box:22` | Port is required |
+| `SSH_HOST` | `db-host.example.com:22` | Port is required |
 | `SSH_USER` | `weightscanner` | |
 | `SSH_KEY_FILE` | `/home/andrea/weightscanner/id_ed25519` | Unencrypted private key |
-| `SSH_KNOWN_HOSTS_FILE` | `/home/andrea/weightscanner/known_hosts` | Must contain the SSH server's host key |
+| `SSH_KNOWN_HOSTS_FILE` | `/home/andrea/weightscanner/known_hosts` | Must contain the SSH server's ed25519 host key (`ssh-keyscan -t ed25519`) |
 
 The SSH tunnel only accepts the post-quantum key exchange `mlkem768x25519-sha256` (OpenSSH 9.9+ on the server).
 Postgres is reached through the tunnel, while TLS is still verified end-to-end against `DB_HOST`.
