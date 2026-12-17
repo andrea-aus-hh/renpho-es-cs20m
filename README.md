@@ -12,7 +12,7 @@ The idea of this system is that I just need to weight myself, and the weight get
 - The **Weight Scanner** listens for BLE messages coming from my scale, parses the weight data, and hands stable weights to a Weight Updater.
   - Runs as a service on a Raspberry Pi 1, conveniently located to receive messages from my scale.
 - The **Weight Updater** is responsible for storing the incoming weight.
-  - Every final weight goes to a list of listeners: one logs it, one stores it in Postgres (table `weight`).
+  - Every final weight goes to a list of listeners: one logs it, one stores it in Postgres (table `weight`), one sends it as a Telegram message.
 
 ### Configuration
 
@@ -25,6 +25,8 @@ The service reads these from `/home/andrea/weightscanner/.env`, all required:
 | `SSH_USER` | `weightscanner` | |
 | `SSH_KEY_FILE` | `/home/andrea/weightscanner/id_ed25519` | Unencrypted private key |
 | `SSH_KNOWN_HOSTS_FILE` | `/home/andrea/weightscanner/known_hosts` | Must contain the SSH server's ed25519 host key (`ssh-keyscan -t ed25519`) |
+| `TELEGRAM_BOT_TOKEN` | `123456789:AAH...` | From @BotFather. Never log or commit it |
+| `TELEGRAM_CHAT_ID` | `123456789` | Chat the bot writes to (from `getUpdates` after messaging the bot) |
 
 The SSH tunnel only accepts the post-quantum key exchange `mlkem768x25519-sha256` (OpenSSH 9.9+ on the server).
 Postgres is reached through the tunnel, while TLS is still verified end-to-end against `DB_HOST`.

@@ -130,6 +130,7 @@ func main() {
 	dispatch(finalWeightDetected,
 		DryRunListener{},
 		postgres,
+		NewTelegramListener(mustEnv("TELEGRAM_BOT_TOKEN"), mustEnv("TELEGRAM_CHAT_ID")),
 	)
 	fmt.Println("Channel closed, stopping weight detection.")
 }
