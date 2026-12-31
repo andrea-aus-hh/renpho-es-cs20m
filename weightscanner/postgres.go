@@ -102,9 +102,14 @@ func describeInsertError(err error, measuredAt time.Time) error {
 }
 
 func formatForDisplay(t time.Time) string {
+	return t.In(displayLocation()).Format("02/01/2006 15:04:05 MST")
+}
+
+// displayLocation is Europe/Berlin, or UTC if the system has no time-zone data.
+func displayLocation() *time.Location {
 	berlin, err := time.LoadLocation("Europe/Berlin")
 	if err != nil {
-		berlin = time.UTC
+		return time.UTC
 	}
-	return t.In(berlin).Format("02/01/2006 15:04:05 MST")
+	return berlin
 }

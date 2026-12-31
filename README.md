@@ -16,7 +16,7 @@ The idea of this system is that I just need to weight myself, and the weight get
 
 ### Configuration
 
-The service reads these from `/home/andrea/weightscanner/.env`, all required:
+The service reads these from `/home/andrea/weightscanner/.env`, all required unless marked optional:
 
 | Variable | Example | Notes |
 |---|---|---|
@@ -27,6 +27,7 @@ The service reads these from `/home/andrea/weightscanner/.env`, all required:
 | `SSH_KNOWN_HOSTS_FILE` | `/home/andrea/weightscanner/known_hosts` | Must contain the SSH server's ed25519 host key (`ssh-keyscan -t ed25519`) |
 | `TELEGRAM_BOT_TOKEN` | `123456789:AAH...` | From @BotFather. Never log or commit it |
 | `TELEGRAM_CHAT_ID` | `123456789` | Chat the bot writes to (from `getUpdates` after messaging the bot) |
+| `QUIET_HOURS` | `18:00-08:00,12:00-13:00` | Optional, default `11:00-05:00`. Europe/Berlin times when the scale is ignored: nothing is logged, stored or sent. Set it empty to record around the clock |
 
 The SSH tunnel only accepts the post-quantum key exchange `mlkem768x25519-sha256` (OpenSSH 9.9+ on the server).
 Postgres is reached through the tunnel, while TLS is still verified end-to-end against `DB_HOST`.

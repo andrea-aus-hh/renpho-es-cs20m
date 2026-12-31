@@ -18,6 +18,9 @@ const targetMACAddress = "ED:67:39:0A:C5:C0"
 const stabilizationDuration = 2 * time.Second
 const dryWindowDuration = 10 * time.Second
 
+// defaultQuietHours applies when QUIET_HOURS is not set. Set QUIET_HOURS= (empty) to record around the clock.
+const defaultQuietHours = "11:00-05:00"
+
 func parseWeightData(rawData []byte) float32 {
 	if len(rawData) < 19 {
 		return -1
@@ -55,18 +58,33 @@ func processWeights(incomingWeights <-chan float32, finalWeightDetected chan<- W
 	close(finalWeightDetected)
 }
 
-func scanWeights(btAdapter *bluetooth.Adapter, incomingWeights chan<- float32) {
+func scanWeights(btAdapter *bluetooth.Adapter, quiet quietHours, incomingWeights chan<- float32) {
 	if btAdapter.Enable() != nil {
 		fmt.Println("Failed to enable Bluetooth Adapter")
 		close(incomingWeights)
 		return
 	}
-	log.Println("Scanning...")
+	log.Printf("Scanning... (quiet hours: %s)", quiet)
+	wasQuiet := false
 	err := btAdapter.Scan(func(adapter *bluetooth.Adapter, result bluetooth.ScanResult) {
 		address := strings.ToUpper(result.Address.String())
-		if address == targetMACAddress {
-			incomingWeights <- parseWeightData(result.ManufacturerData()[0].Data)
+		if address != targetMACAddress {
+			return
 		}
+		// During quiet hours readings are dropped here, before anything logs them.
+		isQuiet := quiet.contains(time.Now())
+		if isQuiet != wasQuiet {
+			if isQuiet {
+				log.Println("Quiet hours: ignoring the scale")
+			} else {
+				log.Println("Quiet hours over: recording again")
+			}
+			wasQuiet = isQuiet
+		}
+		if isQuiet {
+			return
+		}
+		incomingWeights <- parseWeightData(result.ManufacturerData()[0].Data)
 	})
 	if err != nil {
 		close(incomingWeights)
@@ -122,9 +140,18 @@ func main() {
 		log.Printf("WARNING: Postgres is not reachable, will retry at the next weight: %v", checkErr)
 	}
 
+	quietSetting, ok := os.LookupEnv("QUIET_HOURS")
+	if !ok {
+		quietSetting = defaultQuietHours
+	}
+	quiet, err := parseQuietHours(quietSetting)
+	if err != nil {
+		log.Fatalf("QUIET_HOURS: %v", err)
+	}
+
 	btAdapter := bluetooth.DefaultAdapter
 	go interruptOnOsSignals(btAdapter, osSignals)
-	go scanWeights(btAdapter, incomingWeights)
+	go scanWeights(btAdapter, quiet, incomingWeights)
 	go processWeights(incomingWeights, finalWeightDetected)
 
 	dispatch(finalWeightDetected,
